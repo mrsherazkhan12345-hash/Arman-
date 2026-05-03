@@ -1,0 +1,110 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Product Section ---
+    function isValidProduct(data) {
+      return data.keys().hasAll(['name', 'price', 'imageUrl', 'category', 'description', 'createdAt'])
+        && data.keys().size() == 6
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 200
+        && data.price is number && data.price >= 0
+        && data.imageUrl is string && data.imageUrl.size() <= 1000
+        && data.category in ['shoes', 'bags', 'watches', 'clothing']
+        && data.description is string && data.description.size() <= 2000
+        && data.createdAt == request.time;
+    }
+
+    match /products/{productId} {
+      allow get, list: if true; // Public catalog
+      allow create: if isAdmin() && isValidId(productId) && isValidProduct(incoming());
+      allow update: if isAdmin() && isValidProduct(incoming()) && (
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'price', 'imageUrl', 'category', 'description'])
+      );
+      allow delete: if isAdmin();
+    }
+
+    // --- Order Section ---
+    function isValidOrder(data) {
+      return data.keys().hasAll(['customerName', 'customerPhone', 'customerAddress', 'productName', 'productId', 'status', 'createdAt'])
+        && data.keys().size() == 7
+        && data.customerName is string && data.customerName.size() <= 200
+        && data.customerPhone is string && data.customerPhone.size() <= 30
+        && data.customerAddress is string && data.customerAddress.size() <= 1000
+        && data.productName is string
+        && data.productId is string
+        && data.status in ['pending', 'completed', 'cancelled']
+        && data.createdAt == request.time;
+    }
+
+    match /orders/{orderId} {
+      allow get: if isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(orderId) && isValidOrder(incoming());
+      allow update: if isAdmin() && (
+        incoming().diff(existing()).affectedKeys().hasOnly(['status'])
+      );
+      allow delete: if isAdmin();
+    }
+
+    // --- User Section ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow create, update: if isSignedIn() && request.auth.uid == userId;
+    }
+
+    // --- Review Section ---
+    function isValidReview(data) {
+      return data.keys().hasAll(['productId', 'userId', 'userName', 'rating', 'comment', 'createdAt'])
+        && data.keys().size() == 6
+        && data.productId is string && exists(/databases/$(database)/documents/products/$(data.productId))
+        && data.userId == request.auth.uid
+        && data.userName is string
+        && data.rating is number && data.rating >= 1 && data.rating <= 5
+        && data.comment is string && data.comment.size() > 0 && data.comment.size() <= 1000
+        && data.createdAt == request.time;
+    }
+
+    match /reviews/{reviewId} {
+      allow list, get: if true;
+      allow create: if isSignedIn() && isValidReview(incoming());
+      allow delete: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
+    }
+
+    // --- Admin Section ---
+    match /admins/{adminId} {
+      allow get: if isSignedIn();
+      allow write: if isAdmin() || (isSignedIn() && !exists(/databases/$(database)/documents/admins/$(adminId))); 
+    }
+
+    // --- Settings Section ---
+    match /settings/{settingId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+}

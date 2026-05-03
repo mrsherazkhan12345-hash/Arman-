@@ -1,0 +1,82 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "An item available for purchase in the store.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Name of the product" },
+        "price": { "type": "number", "description": "Price of the product" },
+        "imageUrl": { "type": "string", "description": "URL of the product image" },
+        "description": { "type": "string", "description": "Detailed description of the product" },
+        "category": { "type": "string", "enum": ["shoes", "bags", "watches", "clothing"], "description": "Category of the product" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the product was added" }
+      },
+      "required": ["name", "price", "imageUrl", "category", "createdAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "An order placed by a customer.",
+      "type": "object",
+      "properties": {
+        "customerName": { "type": "string", "description": "Name of the customer" },
+        "customerPhone": { "type": "string", "description": "Phone number of the customer" },
+        "customerAddress": { "type": "string", "description": "Delivery address" },
+        "productName": { "type": "string", "description": "Name of the product ordered" },
+        "productId": { "type": "string", "description": "ID of the product" },
+        "status": { "type": "string", "enum": ["pending", "completed", "cancelled"], "description": "Status of the order" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the order was placed" }
+      },
+      "required": ["customerName", "customerPhone", "customerAddress", "productName", "productId", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "products/{productId}": {
+      "schema": "Product",
+      "description": "Collection of all products"
+    },
+    "orders/{orderId}": {
+      "schema": "Order",
+      "description": "Collection of all customer orders"
+    },
+    "admins/{adminId}": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "email": { "type": "string" }
+        }
+      },
+      "description": "Collection of admin users"
+    },
+    "settings/{settingId}": {
+      "schema": {
+        "title": "SiteSettings",
+        "type": "object",
+        "properties": {
+          "ownerName": { "type": "string" },
+          "ownerRole": { "type": "string" },
+          "contactEmail": { "type": "string" },
+          "contactPhone": { "type": "string" },
+          "address": { "type": "string" }
+        }
+      },
+      "description": "Global site settings and owner info"
+    },
+    "reviews/{reviewId}": {
+      "schema": {
+        "title": "Review",
+        "type": "object",
+        "properties": {
+          "productId": { "type": "string" },
+          "userId": { "type": "string" },
+          "userName": { "type": "string" },
+          "rating": { "type": "number", "minimum": 1, "maximum": 5 },
+          "comment": { "type": "string" },
+          "createdAt": { "type": "string", "format": "date-time" }
+        },
+        "required": ["productId", "userId", "rating", "comment", "createdAt"]
+      },
+      "description": "Collection of product reviews"
+    }
+  }
+}
